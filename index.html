@@ -217,7 +217,7 @@
                     </div>
                 </div>
 
-                <!-- PAINEL 2: CONSULTA E FILTRAGEM -->
+                <!-- PAINEL 2: CONSULTA E FILTRAGEM (APENAS APÓS SELECIONAR SERVIDOR) -->
                 <div class="tab-pane fade" id="pane-consulta" role="tabpanel">
                     <div class="card p-4">
                         <h5 class="card-title mb-3 text-primary">
@@ -227,7 +227,7 @@
                         <div class="row g-2 mb-4 align-items-end">
                             <div class="col-md-3">
                                 <label for="filtroMes" class="form-label fw-bold small">Mês:</label>
-                                <select class="form-select" id="filtroMes" onchange="carregarServidoresConsulta()">
+                                <select class="form-select" id="filtroMes" onchange="aoMudarFiltroMes()">
                                     <option value="">Todos os Meses (2026)</option>
                                     <option value="Janeiro">Janeiro</option>
                                     <option value="Fevereiro">Fevereiro</option>
@@ -244,9 +244,9 @@
                                 </select>
                             </div>
                             <div class="col-md-5">
-                                <label for="filtroServidor" class="form-label fw-bold small">Servidor (apenas cadastrados):</label>
+                                <label for="filtroServidor" class="form-label fw-bold small">Servidor (obrigatório):</label>
                                 <select class="form-select" id="filtroServidor" onchange="carregarConsulta()">
-                                    <option value="">Todos os Servidores</option>
+                                    <option value="">Selecione um servidor...</option>
                                 </select>
                             </div>
                             <div class="col-md-2">
@@ -287,7 +287,7 @@
                                     </tr>
                                 </thead>
                                 <tbody id="tabelaResultados">
-                                    <tr><td colspan="6" class="text-center text-muted py-4">Selecione um servidor ou clique em Consultar.</td></tr>
+                                    <tr><td colspan="6" class="text-center text-muted py-4">Selecione um servidor para consultar os registros.</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -531,12 +531,30 @@
             });
         }
 
+        function resetarEstadoConsulta(mensagem = "Selecione um servidor para consultar os registros.") {
+            document.getElementById("tabelaResultados").innerHTML =
+                `<tr><td colspan="6" class="text-center text-muted py-4">${mensagem}</td></tr>`;
+            document.getElementById("resumoFinalContainer").classList.add("d-none");
+        }
+
         function prepararConsulta() {
             if (!servidoresConsultaCarregados) {
-                carregarServidoresConsulta().then(() => carregarConsulta());
-            } else {
-                carregarConsulta();
+                carregarServidoresConsulta();
             }
+            if (!document.getElementById("filtroServidor").value) {
+                resetarEstadoConsulta();
+            }
+        }
+
+        function aoMudarFiltroMes() {
+            servidoresConsultaCarregados = false;
+            carregarServidoresConsulta().then(() => {
+                if (document.getElementById("filtroServidor").value) {
+                    carregarConsulta();
+                } else {
+                    resetarEstadoConsulta();
+                }
+            });
         }
 
         function carregarServidoresConsulta() {
@@ -555,7 +573,7 @@
                             .filter(Boolean)
                     )].sort((a, b) => a.localeCompare(b, "pt-BR"));
 
-                    select.innerHTML = '<option value="">Todos os Servidores</option>';
+                    select.innerHTML = '<option value="">Selecione um servidor...</option>';
                     nomesUnicos.forEach(nome => {
                         const opt = document.createElement("option");
                         opt.value = nome;
@@ -758,6 +776,11 @@
             const mes = document.getElementById("filtroMes").value;
             const tbody = document.getElementById("tabelaResultados");
 
+            if (!servidorSel) {
+                resetarEstadoConsulta("Selecione um servidor antes de consultar.");
+                return;
+            }
+
             tbody.innerHTML = '<tr><td colspan="6" class="text-center py-3"><i class="fa-solid fa-spinner fa-spin"></i> Buscando registros mensais...</td></tr>';
             document.getElementById("resumoFinalContainer").classList.add("d-none");
 
@@ -767,8 +790,7 @@
                 .then(r => r.json())
                 .then(data => {
                     if (tratarNaoAutorizado(data)) return;
-                    let lista = Array.isArray(data) ? data : [];
-                    if (servidorSel) lista = lista.filter(item => String(item.servidor || "").trim() === servidorSel);
+                    let lista = Array.isArray(data) ? data.filter(item => String(item.servidor || "").trim() === servidorSel) : [];
                     if (ocorrenciaSel) {
                         const alvo = ocorrenciaSel.toUpperCase();
                         lista = lista.filter(item => String(item.tipoOcorrencia || "").toUpperCase().includes(alvo));
@@ -776,7 +798,7 @@
 
                     tbody.innerHTML = "";
                     if (lista.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Nenhum registro encontrado.</td></tr>';
+                        resetarEstadoConsulta("Nenhum registro encontrado para o servidor selecionado.");
                         return;
                     }
 
