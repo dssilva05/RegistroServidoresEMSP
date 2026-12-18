@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Servidores e Reposições - EMSP 2026</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f8f9fa; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .navbar-brand { font-weight: bold; }
+        .card { border: none; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .nav-tabs .nav-link { color: #495057; }
+        .nav-tabs .nav-link.active { font-weight: bold; color: #0d6efd; border-bottom: 3px solid #0d6efd; }
+        .resumo-box { border-radius: 10px; padding: 1rem; background-color: #fff; border: 1px solid #e9ecef; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-dark bg-primary shadow-sm mb-4">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1">
+                <i class="fa-solid fa-users-gear me-2"></i> Escola Municipal Sobral Pinto - Controle 2026
+            </span>
+            <div id="barraUsuario" class="d-none align-items-center gap-2 text-white small">
+                <span id="infoUsuarioLogado"></span>
+                <button class="btn btn-sm btn-outline-light" type="button" onclick="sairSistema()">
+                    <i class="fa-solid fa-right-from-bracket me-1"></i> Sair
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container py-2">
+
+        <!-- TELA DE LOGIN / PRIMEIRO ACESSO -->
+        <div id="telaLogin" class="row justify-content-center">
+            <div class="col-md-6 col-lg-5">
+                <div class="card p-4">
+                    <h4 class="text-primary fw-bold mb-1">
+                        <i class="fa-solid fa-shield-halved me-2"></i> Acesso Restrito
+                    </h4>
+                    <p class="text-muted small mb-3">Informe seu BM. No primeiro acesso, você criará sua senha.</p>
+                    <hr>
+
+                    <div id="alertaLogin" class="alert alert-danger py-2 small d-none"></div>
+
+                    <div class="mb-3">
+                        <label for="loginBM" class="form-label fw-bold">BM do Servidor:</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="loginBM" placeholder="Ex: 3194823" inputmode="numeric">
+                            <button class="btn btn-outline-primary" type="button" id="btnVerificarBM" onclick="verificarBM()">
+                                Continuar
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="blocoSenhaExistente" class="d-none">
+                        <div class="mb-3">
+                            <label for="loginSenha" class="form-label fw-bold">Senha:</label>
+                            <input type="password" class="form-control" id="loginSenha" placeholder="Digite sua senha">
+                        </div>
+                        <button class="btn btn-primary w-100 fw-bold" type="button" onclick="fazerLogin()">
+                            <i class="fa-solid fa-right-to-bracket me-1"></i> Entrar
+                        </button>
+                    </div>
+
+                    <div id="blocoPrimeiroAcesso" class="d-none">
+                        <div class="alert alert-info py-2 small">
+                            Primeiro acesso para <strong id="nomePrimeiroAcesso"></strong>. Crie uma senha (mín. 6 caracteres).
+                        </div>
+                        <div class="mb-2">
+                            <label for="novaSenha" class="form-label fw-bold">Criar Senha:</label>
+                            <input type="password" class="form-control" id="novaSenha" placeholder="Mínimo 6 caracteres">
+                        </div>
+                        <div class="mb-3">
+                            <label for="confirmaSenha" class="form-label fw-bold">Confirmar Senha:</label>
+                            <input type="password" class="form-control" id="confirmaSenha" placeholder="Repita a senha">
+                        </div>
+                        <button class="btn btn-success w-100 fw-bold" type="button" onclick="cadastrarSenha()">
+                            <i class="fa-solid fa-key me-1"></i> Salvar Senha e Entrar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SISTEMA PRINCIPAL (APÓS LOGIN) -->
+        <div id="sistemaPrincipal" class="d-none">
+
+            <div class="alert alert-info py-2 small" role="alert">
+                <i class="fa-solid fa-circle-info me-1"></i>
+                Os lançamentos são gravados diretamente na <strong>aba do mês selecionado</strong> (nunca na aba <code>SOMATORIO</code>).
+            </div>
+
+            <ul class="nav nav-tabs mb-4" id="sistemaTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="tab-lancamento" data-bs-toggle="tab" data-bs-target="#pane-lancamento" type="button" role="tab">
+                        <i class="fa-solid fa-pen-to-square me-1"></i> Novo Lançamento
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tab-consulta" data-bs-toggle="tab" data-bs-target="#pane-consulta" type="button" role="tab" onclick="prepararConsulta()">
+                        <i class="fa-solid fa-magnifying-glass me-1"></i> Consultar / Filtrar
+                    </button>
+                </li>
+                <li class="nav-item d-none" id="navAdminItem" role="presentation">
+                    <button class="nav-link" id="tab-admin" data-bs-toggle="tab" data-bs-target="#pane-admin" type="button" role="tab" onclick="carregarUsuariosAdmin()">
+                        <i class="fa-solid fa-user-shield me-1"></i> Admin (Resetar Senhas)
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="sistemaTabContent">
+
+                <!-- PAINEL 1: NOVO LANÇAMENTO -->
+                <div class="tab-pane fade show active" id="pane-lancamento" role="tabpanel">
+                    <div class="card p-4">
+                        <h5 class="card-title mb-3 text-primary">
+                            <i class="fa-solid fa-file-circle-plus me-2"></i> Registrar Ocorrência ou Reposição Mensal
+                        </h5>
+                        <hr>
+                        <form id="formLancamento">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="mesLancamento" class="form-label fw-bold">Mês de Referência (Aba):</label>
+                                    <select class="form-select" id="mesLancamento" onchange="carregarServidoresPorMes()" required>
+                                        <option value="Janeiro">Janeiro</option>
+                                        <option value="Fevereiro">Fevereiro</option>
+                                        <option value="Março">Março</option>
+                                        <option value="Abril">Abril</option>
+                                        <option value="Maio">Maio</option>
+                                        <option value="Junho">Junho</option>
+                                        <option value="Julho">Julho</option>
+                                        <option value="Agosto">Agosto</option>
+                                        <option value="Setembro">Setembro</option>
+                                        <option value="Outubro">Outubro</option>
+                                        <option value="Novembro">Novembro</option>
+                                        <option value="Dezembro" selected>Dezembro</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="categoriaSetor" class="form-label fw-bold">Categoria / Setor:</label>
+                                    <select class="form-select" id="categoriaSetor" onchange="filtrarSelectServidores()" required>
+                                        <option value="TODAS">Todos os Setores</option>
+                                        <option value="AUXILIAR DE APOIO A INCLUSÃO">AUXILIAR DE APOIO A INCLUSÃO</option>
+                                        <option value="CANTINA">CANTINA</option>
+                                        <option value="FAXINA">FAXINA</option>
+                                        <option value="ARTIFICE, MECANOGRAFIA, PORTARIA">ARTIFICE, MECANOGRAFIA, PORTARIA</option>
+                                        <option value="ESTAGIÁRIAS ALFABRETIZAÇÂO/INTEGRADA">ESTAGIÁRIAS ALFABRETIZAÇÂO/INTEGRADA</option>
+                                        <option value="SECRETARIA/GESTÃO/BIBLIOTECA">SECRETARIA/GESTÃO/BIBLIOTECA</option>
+                                        <option value="COORDENAÇÕES">COORDENAÇÕES</option>
+                                        <option value="DIREÇÃO">DIREÇÃO</option>
+                                        <option value="INTEGRADA">INTEGRADA</option>
+                                        <option value="EQUIPE PAS">EQUIPE PAS</option>
+                                        <option value="READAPTAÇÃO FUNCIONAL">READAPTAÇÃO FUNCIONAL</option>
+                                        <option value="AEE">AEE</option>
+                                        <option value="PROFESSORES TURNO DA MANHÃ">PROFESSORES TURNO DA MANHÃ</option>
+                                        <option value="PROFESSORES DA TARDE">PROFESSORES DA TARDE</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="servidor" class="form-label fw-bold">Servidor:</label>
+                                <select class="form-select" id="servidor" required>
+                                    <option value="">Carregando servidores do mês...</option>
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="tipoOcorrencia" class="form-label fw-bold">Categoria de Ocorrência:</label>
+                                <select class="form-select" id="tipoOcorrencia" onchange="configurarUnidadeOcorrencia()" required>
+                                    <option value="">Selecione a ocorrência...</option>
+                                    <optgroup label="Lançamentos em HORAS (formato HH:MM)">
+                                        <option value="FALTAS" data-unidade="HORAS">FALTAS</option>
+                                        <option value="CONSULTAS E EXAMES( SERVIDOR/ FAMILIARES)" data-unidade="HORAS">CONSULTAS E EXAMES (SERVIDOR/ FAMILIARES)</option>
+                                        <option value="RESOLUÇÃO QUESTOES FAMILIARES/PARTICULARES" data-unidade="HORAS">RESOLUÇÃO QUESTOES FAMILIARES/PARTICULARES</option>
+                                        <option value="PARALISAÇÃO/GREVE" data-unidade="HORAS">PARALISAÇÃO/GREVE</option>
+                                        <option value="REPOSIÇÃO (PARALISAÇÃO/GREVE" data-unidade="HORAS">REPOSIÇÃO (PARALISAÇÃO/GREVE)</option>
+                                        <option value="SERVIÇO ELEITORAL TRE(TRABALHADO)" data-unidade="HORAS">SERVIÇO ELEITORAL TRE (TRABALHADO)</option>
+                                        <option value="HORAS TRABALHADAS /EXTRA" data-unidade="HORAS">HORAS TRABALHADAS / EXTRA</option>
+                                        <option value="COMPENSANDO HORAS (TRABALHADAS E TRE)" data-unidade="HORAS">COMPENSANDO HORAS (TRABALHADAS E TRE)</option>
+                                        <option value="COMPENSANDO DEBITO DE HORAS DIAS NÃO TRABALHADAS" data-unidade="HORAS">COMPENSANDO DEBITO DE HORAS DIAS NÃO TRABALHADAS</option>
+                                    </optgroup>
+                                    <optgroup label="Lançamentos em DIAS inteiros">
+                                        <option value="ATESTADOS MEDICOS (ATÉ 3 DIAS)" data-unidade="DIAS">ATESTADOS MEDICOS (ATÉ 3 DIAS)</option>
+                                        <option value="LICENÇAS MEDICAS (+ 4 DIAS)" data-unidade="DIAS">LICENÇAS MEDICAS (+ 4 DIAS)</option>
+                                        <option value="LICENÇAS DIVERSAS/CONVOCAÇÃO ADMINSTRATIVA" data-unidade="DIAS">LICENÇAS DIVERSAS/CONVOCAÇÃO ADMINSTRATIVA</option>
+                                        <option value="FERIAS COLETIVAS/ REGULAMENTARES" data-unidade="DIAS">FERIAS COLETIVAS/ REGULAMENTARES</option>
+                                    </optgroup>
+                                </select>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="quantidade" class="form-label fw-bold" id="labelQtd">Quantidade:</label>
+                                    <input type="text" class="form-control" id="quantidade" placeholder="Ex: 04:00 ou 2" oninput="validarCampoEmTempoReal()" required>
+                                    <div id="ajudaQtd" class="form-text">Selecione uma ocorrência para ver a regra de HORAS (HH:MM) ou DIAS inteiros.</div>
+                                    <div id="erroUnidade" class="text-danger small fw-bold mt-1 d-none"></div>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="dataReferencia" class="form-label fw-bold">Data de Referência:</label>
+                                    <input type="date" class="form-control" id="dataReferencia" onchange="sincronizarMesComData()" required>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="observacao" class="form-label fw-bold">Observação:</label>
+                                <textarea class="form-control" id="observacao" rows="2" placeholder="Detalhes da ocorrência, reposição ou data específica..."></textarea>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary w-100 py-2 fw-bold" id="btnSalvar">
+                                <i class="fa-solid fa-floppy-disk me-2"></i> Validar e Lançar na Aba do Mês
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- PAINEL 2: CONSULTA E FILTRAGEM -->
+                <div class="tab-pane fade" id="pane-consulta" role="tabpanel">
+                    <div class="card p-4">
+                        <h5 class="card-title mb-3 text-primary">
+                            <i class="fa-solid fa-magnifying-glass me-2"></i> Consulta por Servidor Cadastrado
+                        </h5>
+                        <hr>
+                        <div class="row g-2 mb-4 align-items-end">
+                            <div class="col-md-3">
+                                <label for="filtroMes" class="form-label fw-bold small">Mês:</label>
+                                <select class="form-select" id="filtroMes" onchange="carregarServidoresConsulta()">
+                                    <option value="">Todos os Meses (2026)</option>
+                                    <option value="Janeiro">Janeiro</option>
+                                    <option value="Fevereiro">Fevereiro</option>
+                                    <option value="Março">Março</option>
+                                    <option value="Abril">Abril</option>
+                                    <option value="Maio">Maio</option>
+                                    <option value="Junho">Junho</option>
+                                    <option value="Julho">Julho</option>
+                                    <option value="Agosto">Agosto</option>
+                                    <option value="Setembro">Setembro</option>
+                                    <option value="Outubro">Outubro</option>
+                                    <option value="Novembro">Novembro</option>
+                                    <option value="Dezembro">Dezembro</option>
+                                </select>
+                            </div>
+                            <div class="col-md-5">
+                                <label for="filtroServidor" class="form-label fw-bold small">Servidor (apenas cadastrados):</label>
+                                <select class="form-select" id="filtroServidor" onchange="carregarConsulta()">
+                                    <option value="">Todos os Servidores</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="filtroOcorrencia" class="form-label fw-bold small">Ocorrência:</label>
+                                <select class="form-select" id="filtroOcorrencia" onchange="carregarConsulta()">
+                                    <option value="">Todas</option>
+                                    <option value="FALTAS">FALTAS</option>
+                                    <option value="ATESTADOS MEDICOS">ATESTADOS MEDICOS</option>
+                                    <option value="LICENÇAS MEDICAS">LICENÇAS MEDICAS</option>
+                                    <option value="CONSULTAS E EXAMES">CONSULTAS E EXAMES</option>
+                                    <option value="RESOLUÇÃO QUESTOES FAMILIARES">QUESTOES FAMILIARES</option>
+                                    <option value="PARALISAÇÃO/GREVE">PARALISAÇÃO/GREVE</option>
+                                    <option value="REPOSIÇÃO">REPOSIÇÃO</option>
+                                    <option value="SERVIÇO ELEITORAL TRE">SERVIÇO ELEITORAL TRE</option>
+                                    <option value="HORAS TRABALHADAS">HORAS TRABALHADAS</option>
+                                    <option value="COMPENSANDO HORAS">COMPENSANDO HORAS</option>
+                                    <option value="COMPENSANDO DEBITO">COMPENSANDO DEBITO</option>
+                                    <option value="FERIAS COLETIVAS">FERIAS COLETIVAS</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <button class="btn btn-primary w-100" type="button" onclick="carregarConsulta()">
+                                    <i class="fa-solid fa-rotate me-1"></i> Consultar
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Mês</th>
+                                        <th>Servidor</th>
+                                        <th>Setor</th>
+                                        <th>Ocorrência</th>
+                                        <th>Quantidade</th>
+                                        <th>Observação</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabelaResultados">
+                                    <tr><td colspan="6" class="text-center text-muted py-4">Selecione um servidor ou clique em Consultar.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div id="resumoFinalContainer" class="mt-4 pt-3 border-top d-none">
+                            <h6 class="fw-bold text-secondary mb-3">
+                                <i class="fa-solid fa-scale-balanced me-2"></i> Resultado Final das Ocorrências
+                            </h6>
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <div class="resumo-box">
+                                        <div class="small text-muted">Créditos (Horas)</div>
+                                        <div class="fs-5 fw-bold text-success" id="totalCreditoHoras">00:00</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="resumo-box">
+                                        <div class="small text-muted">Débitos (Horas)</div>
+                                        <div class="fs-5 fw-bold text-danger" id="totalDebitoHoras">00:00</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="resumo-box">
+                                        <div class="small text-muted">Saldo Final (Crédito / Débito)</div>
+                                        <div class="fs-5 fw-bold" id="saldoFinalHoras">00:00</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="resumo-box">
+                                        <div class="small text-muted">Afastamentos em Dias</div>
+                                        <div class="fs-5 fw-bold text-primary" id="totalDias">0 dia(s)</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PAINEL 3: ADMIN (RESETAR SENHAS) -->
+                <div class="tab-pane fade" id="pane-admin" role="tabpanel">
+                    <div class="card p-4">
+                        <h5 class="card-title mb-3 text-primary">
+                            <i class="fa-solid fa-user-shield me-2"></i> Gerenciamento de Acessos (Administrador)
+                        </h5>
+                        <hr>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>BM</th>
+                                        <th>Nome</th>
+                                        <th>Cargo</th>
+                                        <th>Perfil</th>
+                                        <th>Senha</th>
+                                        <th>Ação</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabelaUsuariosAdmin">
+                                    <tr><td colspan="6" class="text-center text-muted py-3">Carregando usuários...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwSHCOg6bUsFkbrmDR3rR5eY1G5FzLl4CYsWIdXig3gcJZhBnVILWRwf2A92Kly7bX4/exec";
+        const NOMES_MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+
+        let sessaoAtual = null;
+        let servidoresDoMesCache = [];
+        let servidoresConsultaCarregados = false;
+
+        window.onload = function() {
+            const hoje = new Date();
+            document.getElementById("dataReferencia").valueAsDate = hoje;
+            document.getElementById("mesLancamento").value = NOMES_MESES[hoje.getMonth()];
+
+            const salvo = sessionStorage.getItem("emsp_sessao");
+            if (salvo) {
+                try {
+                    sessaoAtual = JSON.parse(salvo);
+                    if (sessaoAtual && sessaoAtual.token) {
+                        ativarSistemaLogado();
+                        return;
+                    }
+                } catch (e) {}
+            }
+        };
+
+        function mostrarErroLogin(msg) {
+            const el = document.getElementById("alertaLogin");
+            el.textContent = msg;
+            el.classList.remove("d-none");
+        }
+
+        function limparErroLogin() {
+            document.getElementById("alertaLogin").classList.add("d-none");
+        }
+
+        function verificarBM() {
+            limparErroLogin();
+            const bm = document.getElementById("loginBM").value.replace(/\D/g, "").trim();
+            if (!bm) return mostrarErroLogin("Informe o BM.");
+
+            fetch(WEB_APP_URL, {
+                method: "POST",
+                body: JSON.stringify({ action: "verificarBM", bm: bm })
+            })
+            .then(r => r.json())
+            .then(res => {
+                if (res.status !== "success") return mostrarErroLogin(res.message);
+                document.getElementById("blocoSenhaExistente").classList.toggle("d-none", res.primeiroAcesso);
+                document.getElementById("blocoPrimeiroAcesso").classList.toggle("d-none", !res.primeiroAcesso);
+                if (res.primeiroAcesso) {
+                    document.getElementById("nomePrimeiroAcesso").textContent = res.usuario.nome;
+                }
+            })
+            .catch(() => mostrarErroLogin("Erro ao verificar BM."));
+        }
+
+        function cadastrarSenha() {
+            limparErroLogin();
+            const bm = document.getElementById("loginBM").value.replace(/\D/g, "").trim();
+            const s1 = document.getElementById("novaSenha").value;
+            const s2 = document.getElementById("confirmaSenha").value;
+
+            if (s1.length < 6) return mostrarErroLogin("A senha deve ter pelo menos 6 caracteres.");
+            if (s1 !== s2) return mostrarErroLogin("As senhas não conferem.");
+
+            fetch(WEB_APP_URL, {
+                method: "POST",
+                body: JSON.stringify({ action: "cadastrarSenha", bm: bm, senha: s1 })
+            })
+            .then(r => r.json())
+            .then(res => {
+                if (res.status !== "success") return mostrarErroLogin(res.message);
+                sessaoAtual = { token: res.token, usuario: res.usuario };
+                sessionStorage.setItem("emsp_sessao", JSON.stringify(sessaoAtual));
+                ativarSistemaLogado();
+            })
+            .catch(() => mostrarErroLogin("Erro ao salvar senha."));
+        }
+
+        function fazerLogin() {
+            limparErroLogin();
+            const bm = document.getElementById("loginBM").value.replace(/\D/g, "").trim();
+            const senha = document.getElementById("loginSenha").value;
+
+            fetch(WEB_APP_URL, {
+                method: "POST",
+                body: JSON.stringify({ action: "login", bm: bm, senha: senha })
+            })
+            .then(r => r.json())
+            .then(res => {
+                if (res.status === "primeiro_acesso") {
+                    verificarBM();
+                    return;
+                }
+                if (res.status !== "success") return mostrarErroLogin(res.message);
+                sessaoAtual = { token: res.token, usuario: res.usuario };
+                sessionStorage.setItem("emsp_sessao", JSON.stringify(sessaoAtual));
+                ativarSistemaLogado();
+            })
+            .catch(() => mostrarErroLogin("Erro ao realizar login."));
+        }
+
+        function ativarSistemaLogado() {
+            document.getElementById("telaLogin").classList.add("d-none");
+            document.getElementById("sistemaPrincipal").classList.remove("d-none");
+            document.getElementById("barraUsuario").classList.remove("d-none");
+            document.getElementById("barraUsuario").classList.add("d-flex");
+
+            const u = sessaoAtual.usuario;
+            document.getElementById("infoUsuarioLogado").textContent = `${u.nome} (BM ${u.bm}) • ${u.role}`;
+            document.getElementById("navAdminItem").classList.toggle("d-none", u.role !== "ADMIN");
+
+            carregarServidoresPorMes();
+        }
+
+        function sairSistema() {
+            sessionStorage.removeItem("emsp_sessao");
+            sessaoAtual = null;
+            location.reload();
+        }
+
+        function tratarNaoAutorizado(data) {
+            if (data && (data.status === "unauthorized" || data.status === "forbidden")) {
+                alert(data.message || "Sessão expirada.");
+                sairSistema();
+                return true;
+            }
+            return false;
+        }
+
+        function carregarUsuariosAdmin() {
+            const tbody = document.getElementById("tabelaUsuariosAdmin");
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-3"><i class="fa-solid fa-spinner fa-spin"></i> Carregando...</td></tr>';
+
+            fetch(WEB_APP_URL + "?action=listarUsuariosAdmin&token=" + encodeURIComponent(sessaoAtual.token))
+                .then(r => r.json())
+                .then(res => {
+                    if (tratarNaoAutorizado(res)) return;
+                    const lista = res.usuarios || [];
+                    tbody.innerHTML = "";
+                    lista.forEach(u => {
+                        const tr = document.createElement("tr");
+                        tr.innerHTML = `
+                            <td><code>${u.bm}</code></td>
+                            <td class="fw-bold">${u.nome}</td>
+                            <td>${u.cargo}</td>
+                            <td><span class="badge ${u.role === 'ADMIN' ? 'bg-dark' : 'bg-secondary'}">${u.role}</span></td>
+                            <td>${u.senhaCadastrada ? '<span class="badge bg-success">Cadastrada</span>' : '<span class="badge bg-warning text-dark">Pendente (1º acesso)</span>'}</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-danger" onclick="resetarSenha('${u.bm}', '${u.nome}')">
+                                    <i class="fa-solid fa-rotate-left me-1"></i> Resetar Senha
+                                </button>
+                            </td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                });
+        }
+
+        function resetarSenha(bmAlvo, nome) {
+            if (!confirm(`Resetar a senha de ${nome} (BM ${bmAlvo})?`)) return;
+            fetch(WEB_APP_URL, {
+                method: "POST",
+                body: JSON.stringify({ action: "resetarSenhaAdmin", token: sessaoAtual.token, bmAlvo: bmAlvo })
+            })
+            .then(r => r.json())
+            .then(res => {
+                if (tratarNaoAutorizado(res)) return;
+                alert(res.message);
+                carregarUsuariosAdmin();
+            });
+        }
+
+        function prepararConsulta() {
+            if (!servidoresConsultaCarregados) {
+                carregarServidoresConsulta().then(() => carregarConsulta());
+            } else {
+                carregarConsulta();
+            }
+        }
+
+        function carregarServidoresConsulta() {
+            const mes = document.getElementById("filtroMes").value || "Dezembro";
+            const select = document.getElementById("filtroServidor");
+            const valorAnterior = select.value;
+
+            return fetch(WEB_APP_URL + "?action=getServidores&mes=" + encodeURIComponent(mes) + "&token=" + encodeURIComponent(sessaoAtual.token))
+                .then(r => r.json())
+                .then(data => {
+                    if (tratarNaoAutorizado(data)) return;
+                    const nomesUnicos = [...new Set(
+                        (Array.isArray(data) ? data : [])
+                            .map(item => (typeof item === "string" ? item : item.nome))
+                            .map(n => String(n || "").trim())
+                            .filter(Boolean)
+                    )].sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+                    select.innerHTML = '<option value="">Todos os Servidores</option>';
+                    nomesUnicos.forEach(nome => {
+                        const opt = document.createElement("option");
+                        opt.value = nome;
+                        opt.textContent = nome;
+                        select.appendChild(opt);
+                    });
+                    if (nomesUnicos.includes(valorAnterior)) select.value = valorAnterior;
+                    servidoresConsultaCarregados = true;
+                });
+        }
+
+        function sincronizarMesComData() {
+            const val = document.getElementById("dataReferencia").value;
+            if (!val) return;
+            const idxMes = parseInt(val.split("-")[1], 10) - 1;
+            if (idxMes >= 0 && idxMes < 12 && document.getElementById("mesLancamento").value !== NOMES_MESES[idxMes]) {
+                document.getElementById("mesLancamento").value = NOMES_MESES[idxMes];
+                carregarServidoresPorMes();
+            }
+        }
+
+        function carregarServidoresPorMes() {
+            const mes = document.getElementById("mesLancamento").value;
+            const select = document.getElementById("servidor");
+            select.innerHTML = '<option value="">Carregando servidores de ' + mes + '...</option>';
+
+            fetch(WEB_APP_URL + "?action=getServidores&mes=" + encodeURIComponent(mes) + "&token=" + encodeURIComponent(sessaoAtual.token))
+                .then(r => r.json())
+                .then(data => {
+                    if (tratarNaoAutorizado(data)) return;
+                    servidoresDoMesCache = Array.isArray(data) ? data : [];
+                    filtrarSelectServidores();
+                });
+        }
+
+        function filtrarSelectServidores() {
+            const setorSelecionado = document.getElementById("categoriaSetor").value;
+            const select = document.getElementById("servidor");
+            select.innerHTML = '<option value="">Selecione o servidor...</option>';
+
+            servidoresDoMesCache
+                .filter(item => !setorSelecionado || setorSelecionado === "TODAS" || String(item.setor || "").toUpperCase().includes(setorSelecionado.toUpperCase()))
+                .forEach(item => {
+                    const opt = document.createElement("option");
+                    opt.value = item.nome;
+                    opt.textContent = item.nome + (setorSelecionado === "TODAS" ? " (" + item.setor + ")" : "");
+                    select.appendChild(opt);
+                });
+        }
+
+        function getUnidadeSelecionada() {
+            const sel = document.getElementById("tipoOcorrencia");
+            const opt = sel.options[sel.selectedIndex];
+            return opt ? (opt.getAttribute("data-unidade") || "") : "";
+        }
+
+        function configurarUnidadeOcorrencia() {
+            const unidade = getUnidadeSelecionada();
+            const labelQtd = document.getElementById("labelQtd");
+            const ajudaQtd = document.getElementById("ajudaQtd");
+            const inputQtd = document.getElementById("quantidade");
+
+            if (unidade === "DIAS") {
+                labelQtd.textContent = "Quantidade (DIAS inteiros):";
+                ajudaQtd.textContent = "Obrigatório: informe apenas o número de dias inteiros (ex: 1, 2, 3). Horas são bloqueadas.";
+                inputQtd.placeholder = "Ex: 2";
+            } else if (unidade === "HORAS") {
+                labelQtd.textContent = "Quantidade (HORAS HH:MM):";
+                ajudaQtd.textContent = "Obrigatório: informe no formato HH:MM (ex: 04:00 ou 01:30). Dias soltos são bloqueados.";
+                inputQtd.placeholder = "Ex: 04:00";
+            } else {
+                labelQtd.textContent = "Quantidade:";
+                ajudaQtd.textContent = "Selecione uma ocorrência para definir HORAS (HH:MM) ou DIAS inteiros.";
+                inputQtd.placeholder = "Ex: 04:00 ou 2";
+            }
+            validarCampoEmTempoReal();
+        }
+
+        function validarCampoEmTempoReal() {
+            const unidade = getUnidadeSelecionada();
+            const val = document.getElementById("quantidade").value.trim();
+            const erroEl = document.getElementById("erroUnidade");
+            const btn = document.getElementById("btnSalvar");
+
+            if (!val || !unidade) {
+                erroEl.classList.add("d-none");
+                btn.disabled = false;
+                return true;
+            }
+            if (unidade === "DIAS" && (val.includes(":") || !/^\d+$/.test(val))) {
+                erroEl.textContent = "Esta ocorrência aceita apenas DIAS inteiros (ex: 1, 2, 3).";
+                erroEl.classList.remove("d-none");
+                btn.disabled = true;
+                return false;
+            }
+            if (unidade === "HORAS" && !/^-?\d{1,3}:\d{2}$/.test(val)) {
+                erroEl.textContent = "Esta ocorrência exige formato de HORAS (HH:MM, ex: 04:00).";
+                erroEl.classList.remove("d-none");
+                btn.disabled = true;
+                return false;
+            }
+            erroEl.classList.add("d-none");
+            btn.disabled = false;
+            return true;
+        }
+
+        document.getElementById("formLancamento").addEventListener("submit", function(e) {
+            e.preventDefault();
+            if (!validarCampoEmTempoReal()) return;
+
+            const btn = document.getElementById("btnSalvar");
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i> Gravando na aba do mês...';
+
+            const dados = {
+                token: sessaoAtual.token,
+                mes: document.getElementById("mesLancamento").value,
+                categoriaSetor: document.getElementById("categoriaSetor").value,
+                servidor: document.getElementById("servidor").value,
+                tipoOcorrencia: document.getElementById("tipoOcorrencia").value,
+                quantidade: document.getElementById("quantidade").value.trim(),
+                dataReferencia: document.getElementById("dataReferencia").value,
+                observacao: document.getElementById("observacao").value.trim()
+            };
+
+            fetch(WEB_APP_URL, { method: "POST", body: JSON.stringify(dados) })
+                .then(r => r.json())
+                .then(resultado => {
+                    if (tratarNaoAutorizado(resultado)) return;
+                    alert(resultado.message);
+                    if (resultado.status === "success") {
+                        document.getElementById("quantidade").value = "";
+                        document.getElementById("observacao").value = "";
+                        document.getElementById("tipoOcorrencia").value = "";
+                        configurarUnidadeOcorrencia();
+                        servidoresConsultaCarregados = false;
+                    }
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-floppy-disk me-2"></i> Validar e Lançar na Aba do Mês';
+                })
+                .catch(() => {
+                    alert("Erro de comunicação com o servidor.");
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-floppy-disk me-2"></i> Validar e Lançar na Aba do Mês';
+                });
+        });
+
+        function parseDuracaoMinutos(valor) {
+            const match = String(valor || "").trim().match(/^(-?\d+):(\d{2})(?::\d{2})?$/);
+            if (!match) return null;
+            const neg = match[1].startsWith("-");
+            const total = Math.abs(parseInt(match[1], 10)) * 60 + parseInt(match[2], 10);
+            return neg ? -total : total;
+        }
+
+        function formatarMinutosHHMM(totalMinutos, comSinal = false) {
+            const neg = totalMinutos < 0;
+            const absMin = Math.abs(totalMinutos);
+            const h = String(Math.floor(absMin / 60)).padStart(2, "0");
+            const m = String(absMin % 60).padStart(2, "0");
+            const sinal = neg ? "-" : (comSinal && totalMinutos > 0 ? "+" : "");
+            return `${sinal}${h}:${m}`;
+        }
+
+        function classificarOcorrencia(tipo) {
+            const t = String(tipo || "").toUpperCase();
+            if (t.includes("ATESTADOS") || t.includes("LICENÇAS") || t.includes("FERIAS")) return "DIAS";
+            if (t.includes("REPOSIÇÃO") || t.includes("HORAS TRABALHADAS") || t.includes("COMPENSANDO HORAS") || t.includes("COMPENSANDO DEBITO") || t.includes("TRE")) return "CREDITO";
+            return "DEBITO";
+        }
+
+        function calcularResumoFinal(registros) {
+            let creditoMin = 0, debitoMin = 0, diasTotal = 0;
+            registros.forEach(item => {
+                const classe = classificarOcorrencia(item.tipoOcorrencia);
+                if (classe === "DIAS") {
+                    const n = parseInt(String(item.quantidade || "0").replace(/\D/g, ""), 10);
+                    if (!isNaN(n)) diasTotal += n;
+                    return;
+                }
+                const mins = parseDuracaoMinutos(item.quantidade);
+                if (mins === null) return;
+                if (classe === "CREDITO") creditoMin += Math.abs(mins);
+                else debitoMin += Math.abs(mins);
+            });
+
+            const saldoMin = creditoMin - debitoMin;
+            document.getElementById("totalCreditoHoras").textContent = formatarMinutosHHMM(creditoMin);
+            document.getElementById("totalDebitoHoras").textContent = formatarMinutosHHMM(debitoMin);
+            const elSaldo = document.getElementById("saldoFinalHoras");
+            elSaldo.textContent = formatarMinutosHHMM(saldoMin, true) + (saldoMin > 0 ? " (Crédito)" : saldoMin < 0 ? " (Débito)" : " (Zerado)");
+            elSaldo.className = "fs-5 fw-bold " + (saldoMin > 0 ? "text-success" : saldoMin < 0 ? "text-danger" : "text-secondary");
+            document.getElementById("totalDias").textContent = `${diasTotal} dia(s)`;
+            document.getElementById("resumoFinalContainer").classList.remove("d-none");
+        }
+
+        function carregarConsulta() {
+            const servidorSel = document.getElementById("filtroServidor").value;
+            const ocorrenciaSel = document.getElementById("filtroOcorrencia").value;
+            const mes = document.getElementById("filtroMes").value;
+            const tbody = document.getElementById("tabelaResultados");
+
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-3"><i class="fa-solid fa-spinner fa-spin"></i> Buscando registros mensais...</td></tr>';
+            document.getElementById("resumoFinalContainer").classList.add("d-none");
+
+            const url = WEB_APP_URL + "?action=consultar&termo=" + encodeURIComponent(servidorSel) + "&mes=" + encodeURIComponent(mes) + "&token=" + encodeURIComponent(sessaoAtual.token);
+
+            fetch(url)
+                .then(r => r.json())
+                .then(data => {
+                    if (tratarNaoAutorizado(data)) return;
+                    let lista = Array.isArray(data) ? data : [];
+                    if (servidorSel) lista = lista.filter(item => String(item.servidor || "").trim() === servidorSel);
+                    if (ocorrenciaSel) {
+                        const alvo = ocorrenciaSel.toUpperCase();
+                        lista = lista.filter(item => String(item.tipoOcorrencia || "").toUpperCase().includes(alvo));
+                    }
+
+                    tbody.innerHTML = "";
+                    if (lista.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Nenhum registro encontrado.</td></tr>';
+                        return;
+                    }
+
+                    lista.forEach(item => {
+                        const tr = document.createElement("tr");
+                        tr.innerHTML = `
+                            <td><span class="badge bg-secondary">${item.dataReferencia}</span></td>
+                            <td class="fw-bold">${item.servidor}</td>
+                            <td><small class="text-muted">${item.setor || '-'}</small></td>
+                            <td><span class="badge bg-info text-dark">${item.tipoOcorrencia}</span></td>
+                            <td><code>${item.quantidade}</code></td>
+                            <td><small>${item.observacao || '-'}</small></td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                    calcularResumoFinal(lista);
+                });
+        }
+    </script>
+</body>
+</html>
